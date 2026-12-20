@@ -22,6 +22,16 @@ async function tg(method, data) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const bar = p => "▓".repeat(Math.round(p / 10)) + "░".repeat(10 - Math.round(p / 10));
 
+async function setMenu() {
+  return tg("setMyCommands", {
+    commands: [
+      { command: "start", description: "Start bot" },
+      { command: "generate", description: "Generate 2FA code" },
+      { command: "howtouse", description: "How to use" }
+    ]
+  });
+}
+
 async function joinedAll(userId) {
   for (const ch of CHANNELS) {
     try {
@@ -53,64 +63,80 @@ const backKeyboard = () => ({
   inline_keyboard: [[{ text: "🔙 BACK", callback_data: "home" }]]
 });
 
-// Automatic robotic motion
-async function robotic(chatId, title, frames) {
-  await tg("sendChatAction", { chat_id: chatId, action: "typing" });
-
+// Edit SAME message box. Only send new if no messageId.
+async function show(chatId, messageId, text, keyboard) {
+  if (messageId) {
+    const res = await tg("editMessageText", {
+      chat_id: chatId,
+      message_id: messageId,
+      text,
+      parse_mode: "HTML",
+      reply_markup: keyboard
+    });
+    if (res.ok) return messageId;
+  }
   const sent = await tg("sendMessage", {
     chat_id: chatId,
-    text: `<code>[ ${title} ]</code>\n\n<b>🤖 ${frames[0][0]}</b>\n<code>${bar(frames[0][1])} ${frames[0][1]}%</code>`,
-    parse_mode: "HTML"
+    text,
+    parse_mode: "HTML",
+    reply_markup: keyboard
   });
+  return sent.result && sent.result.message_id;
+}
 
-  const id = sent.result && sent.result.message_id;
-  if (!id) return null;
+// Robotic motion inside SAME message box
+async function robotic(chatId, messageId, title, frames) {
+  let id = messageId;
 
-  for (let i = 1; i < frames.length; i++) {
-    await sleep(380);
+  for (const [label, percent] of frames) {
     await tg("sendChatAction", { chat_id: chatId, action: "typing" });
-    await tg("editMessageText", {
-      chat_id: chatId,
-      message_id: id,
-      text: `<code>[ ${title} ]</code>\n\n<b>🤖 ${frames[i][0]}</b>\n<code>${bar(frames[i][1])} ${frames[i][1]}%</code>`,
-      parse_mode: "HTML"
-    });
+    id = await show(
+      chatId,
+      id,
+      `<code>[ ${title} ]</code>\n\n<b>🤖 ${label}</b>\n<code>${bar(percent)} ${percent}%</code>`,
+      { inline_keyboard: [] }
+    );
+    await sleep(380);
   }
 
-  await sleep(300);
   return id;
 }
 
-async function editOrSend(chatId, messageId, text, keyboard) {
-  if (messageId) {
-    const res = await tg("editMessageText", {
-      chat_id: chatId, message_id: messageId, text,
-      parse_mode: "HTML", reply_markup: keyboard
-    });
-    if (res.ok) return res;
-  }
-  return tg("sendMessage", {
-    chat_id: chatId, text, parse_mode: "HTML", reply_markup: keyboard
-  });
-}
-
 async function sendJoin(chatId, messageId) {
-  const text =
+  return show(chatId, messageId,
     `<b>${BOT_NAME}</b>\n${BOT_USERNAME}\n\n` +
-    `<blockquote><b>🔒 ACCESS LOCKED</b>\nTap <b>channel 1</b>, <b>channel 2</b> and <b>channel 3</b> to join.\nAfter joining all, press <b>I HAVE JOINED</b>.</blockquote>`;
-  return editOrSend(chatId, messageId, text, joinKeyboard());
+    `<blockquote><b>🔒 ACCESS LOCKED</b>\nTap <b>channel 1</b>, <b>channel 2</b> and <b>channel 3</b> to join.\nAfter joining all, press <b>I HAVE JOINED</b>.</blockquote>`,
+    joinKeyboard()
+  );
 }
 
 async function sendHome(chatId, messageId) {
-  const text =
+  return show(chatId, messageId,
     `<b>${BOT_NAME}</b>\n\n` +
     `<blockquote>Send your 2FA secret key and get your 6-digit code instantly.\n\nFast. Secure. Automatic.</blockquote>\n\n` +
-    `Press <b>GENERATE 2FA CODE</b> or just paste your secret key here.`;
-  return editOrSend(chatId, messageId, text, mainKeyboard());
+    `Press <b>GENERATE 2FA CODE</b> or just paste your secret key here.`,
+    mainKeyboard()
+  );
 }
 
-async function roboticStart(chatId, userId) {
-  const id = await robotic(chatId, "SYSTEM BOOTING", [
+async function sendGenerate(chatId, messageId) {
+  return show(chatId, messageId,
+    `<b>🔐 SEND YOUR 2FA SECRET KEY</b>\n\n` +
+    `<blockquote>Paste your secret key now.\nExample: <code>JBSWY3DPEHPK3PXP</code>\n\nYour key message will be deleted automatically for safety.</blockquote>`,
+    backKeyboard()
+  );
+}
+
+async function sendHow(chatId, messageId) {
+  return show(chatId, messageId,
+    `<b>${BOT_NAME}</b>\n\n<b>📖 HOW TO USE</b>\n\n` +
+    `<blockquote>1. Copy your 2FA secret key\n2. Paste it in this bot\n3. Wait for the robotic scan\n4. Tap the big OTP code to copy\n5. Use the code before it expires\n\nNever share your secret key with anybody.</blockquote>`,
+    backKeyboard()
+  );
+}
+
+async function roboticStart(chatId, userId, messageId) {
+  const id = await robotic(chatId, messageId, "SYSTEM BOOTING", [
     ["STARTING ROBOTIC ENGINE", 20],
     ["SCANNING USER ACCESS", 45],
     ["CHECKING CHANNEL 1 • 2 • 3", 75],
@@ -169,17 +195,17 @@ async function handleSecret(message) {
   tg("deleteMessage", { chat_id: chatId, message_id: message.message_id }).catch(() => {});
 
   if (!/^[A-Z2-7]{16,}$/.test(secret)) {
-    const id = await robotic(chatId, "KEY SCAN FAILED", [
+    const id = await robotic(chatId, null, "KEY SCAN FAILED", [
       ["SCANNING SECRET KEY", 40],
       ["INVALID KEY DETECTED", 100]
     ]);
-    return editOrSend(chatId, id,
+    return show(chatId, id,
       `<b>❌ INVALID 2FA KEY</b>\n\n<blockquote>Check the key and send it again.\nExample: <code>JBSWY3DPEHPK3PXP</code></blockquote>`,
       mainKeyboard()
     );
   }
 
-  const id = await robotic(chatId, "OTP ENGINE ACTIVE", [
+  const id = await robotic(chatId, null, "OTP ENGINE ACTIVE", [
     ["INITIALIZING SECURE ENGINE", 15],
     ["READING 2FA SECRET KEY", 38],
     ["SYNCING TIME PROTOCOL", 62],
@@ -189,20 +215,27 @@ async function handleSecret(message) {
 
   try {
     const result = generateTOTP(secret);
+    const bigCode = result.code.split("").join(" ");
+
+    // OTP is OUTSIDE quote, in its own big section, tap to copy
     const text =
-      `<code>[ ACCESS CODE GENERATED ]</code>\n\n` +
       `<b>${BOT_NAME}</b>\n\n` +
-      `<blockquote><b>YOUR 2FA CODE</b>\n\n<code>${result.code}</code>\n\nTap the code to copy it.\nValid for <b>${result.secondsLeft} seconds</b>.</blockquote>\n\n` +
+      `<blockquote><b>✅ ACCESS CODE GENERATED</b>\nTap the big code below to copy it.\nValid for <b>${result.secondsLeft} seconds</b>.\nNever share your secret key.</blockquote>\n\n` +
+      `━━━━━━━━━━━━━━\n` +
+      `<b>YOUR OTP CODE</b>\n\n` +
+      `<code>${bigCode}</code>\n\n` +
+      `<code>${result.code}</code>\n` +
+      `━━━━━━━━━━━━━━\n\n` +
       `Send the key again anytime to generate a fresh code.`;
 
-    return editOrSend(chatId, id, text, {
+    return show(chatId, id, text, {
       inline_keyboard: [
         [{ text: "🔄 GENERATE AGAIN", callback_data: "generate" }],
         [{ text: "🔙 BACK", callback_data: "home" }]
       ]
     });
   } catch (e) {
-    return editOrSend(chatId, id,
+    return show(chatId, id,
       `<b>❌ CODE GENERATION FAILED</b>\n\n<blockquote>That 2FA key is not correct. Check it and send it again.</blockquote>`,
       mainKeyboard()
     );
@@ -218,20 +251,21 @@ module.exports = async (req, res) => {
     if (update.callback_query) {
       const q = update.callback_query;
       const chatId = q.message.chat.id;
+      const messageId = q.message.message_id;
       const userId = q.from.id;
       const data = q.data;
 
       await tg("answerCallbackQuery", { callback_query_id: q.id });
 
       if (data === "check_join") {
-        const id = await robotic(chatId, "VERIFYING ACCESS", [
+        const id = await robotic(chatId, messageId, "VERIFYING ACCESS", [
           ["CHECKING channel 1", 33],
           ["CHECKING channel 2", 66],
           ["CHECKING channel 3", 100]
         ]);
 
         if (!(await joinedAll(userId))) {
-          await editOrSend(chatId, id,
+          await show(chatId, id,
             `<b>⚠️ ACCESS DENIED</b>\n\n<blockquote>You have not joined all channels yet.\nTap <b>channel 1</b>, <b>channel 2</b> and <b>channel 3</b> to join, then press <b>I HAVE JOINED</b> again.</blockquote>`,
             joinKeyboard()
           );
@@ -243,34 +277,28 @@ module.exports = async (req, res) => {
       }
 
       if (!(await joinedAll(userId))) {
-        await roboticStart(chatId, userId);
+        await roboticStart(chatId, userId, messageId);
         return res.status(200).json({ ok: true });
       }
 
       if (data === "home") {
-        const id = await robotic(chatId, "RETURNING HOME", [
+        const id = await robotic(chatId, messageId, "RETURNING HOME", [
           ["LOADING MAIN MENU", 50],
           ["MAIN MENU READY", 100]
         ]);
         await sendHome(chatId, id);
       } else if (data === "generate") {
-        const id = await robotic(chatId, "OTP ENGINE READY", [
+        const id = await robotic(chatId, messageId, "OTP ENGINE READY", [
           ["ACTIVATING KEY RECEIVER", 50],
           ["WAITING FOR SECRET KEY", 100]
         ]);
-        await editOrSend(chatId, id,
-          `<b>🔐 SEND YOUR 2FA SECRET KEY</b>\n\n<blockquote>Paste your secret key now.\nExample: <code>JBSWY3DPEHPK3PXP</code>\n\nYour key message will be deleted automatically for safety.</blockquote>`,
-          backKeyboard()
-        );
+        await sendGenerate(chatId, id);
       } else if (data === "how") {
-        const id = await robotic(chatId, "LOADING MANUAL", [
+        const id = await robotic(chatId, messageId, "LOADING MANUAL", [
           ["OPENING INSTRUCTIONS", 50],
           ["INSTRUCTIONS READY", 100]
         ]);
-        await editOrSend(chatId, id,
-          `<b>${BOT_NAME}</b>\n\n<b>📖 HOW TO USE</b>\n\n<blockquote>1. Copy your 2FA secret key\n2. Paste it in this bot\n3. Wait for the robotic scan\n4. Tap the generated code to copy\n5. Use the code before it expires\n\nNever share your secret key with anybody.</blockquote>`,
-          backKeyboard()
-        );
+        await sendHow(chatId, id);
       }
 
       return res.status(200).json({ ok: true });
@@ -280,15 +308,39 @@ module.exports = async (req, res) => {
       const message = update.message;
       const chatId = message.chat.id;
       const userId = message.from.id;
-      const text = (message.text || "").trim();
+      const text = (message.text || "").trim().toLowerCase();
 
-      if (text.startsWith("/")) {
-        await roboticStart(chatId, userId);
+      if (text.startsWith("/start")) {
+        await setMenu();
+        await roboticStart(chatId, userId, null);
         return res.status(200).json({ ok: true });
       }
 
       if (!(await joinedAll(userId))) {
-        await roboticStart(chatId, userId);
+        await roboticStart(chatId, userId, null);
+        return res.status(200).json({ ok: true });
+      }
+
+      if (text.startsWith("/generate")) {
+        const id = await robotic(chatId, null, "OTP ENGINE READY", [
+          ["ACTIVATING KEY RECEIVER", 50],
+          ["WAITING FOR SECRET KEY", 100]
+        ]);
+        await sendGenerate(chatId, id);
+        return res.status(200).json({ ok: true });
+      }
+
+      if (text.startsWith("/howtouse") || text.startsWith("/help")) {
+        const id = await robotic(chatId, null, "LOADING MANUAL", [
+          ["OPENING INSTRUCTIONS", 50],
+          ["INSTRUCTIONS READY", 100]
+        ]);
+        await sendHow(chatId, id);
+        return res.status(200).json({ ok: true });
+      }
+
+      if (text.startsWith("/")) {
+        await roboticStart(chatId, userId, null);
         return res.status(200).json({ ok: true });
       }
 

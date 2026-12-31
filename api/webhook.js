@@ -4,13 +4,18 @@ const TOKEN = process.env.BOT_TOKEN;
 const API = "https://api.telegram.org/bot" + TOKEN;
 export const maxDuration = 60;
 
+const CHANNELS = [
+  { name: "𝖩𝗈𝗂𝗇 𝖢𝗁𝖺𝗇𝗇𝖾𝗅 𝟣", username: "@Homeofsocialexclusivetools", url: "https://t.me/Homeofsocialexclusivetools" },
+  { name: "𝖩𝗈𝗂𝗇 𝖢𝗁𝖺𝗇𝗇𝖾𝗅 𝟤", username: "@homeofsocialbackup", url: "https://t.me/homeofsocialbackup" },
+  { name: "𝖩𝗈𝗂𝗇 𝖢𝗁𝖺𝗇𝗇𝖾𝗅 𝟥", username: "@anointedhubbots", url: "https://t.me/anointedhubbots" }
+];
+
 const ICONS = {
   verify: "6267225207560214192",
   home: "6264777724741556322",
   help: "6282730730988508620",
   channel: "6267129592998270736",
-  another: "6267229004311303657",
-  stronger: "6285289874366928559"
+  another: "6267229004311303657"
 };
 
 function B(text, data, style, icon) {
@@ -20,6 +25,11 @@ function B(text, data, style, icon) {
 }
 function BU(text, url, style, icon) {
   const b = { text: text, url: url, style: style };
+  if (ICONS[icon]) b.icon_custom_emoji_id = ICONS[icon];
+  return b;
+}
+function BCOPY(text, copyText, style, icon) {
+  const b = { text: text, copy_text: { text: copyText }, style: style };
   if (ICONS[icon]) b.icon_custom_emoji_id = ICONS[icon];
   return b;
 }
@@ -54,12 +64,32 @@ async function show(chatId, msgId, text, buttons) {
   return tg("sendMessage", body);
 }
 
+async function isJoined(userId) {
+  for (const ch of CHANNELS) {
+    const r = await tg("getChatMember", { chat_id: ch.username, user_id: userId });
+    if (!r.ok) return false;
+    const status = r.result && r.result.status;
+    if (status === "left" || status === "kicked") return false;
+  }
+  return true;
+}
+
+async function forceJoin(chatId, msgId, name) {
+  const rows = CHANNELS.map(function (ch) {
+    return [BU(ch.name, ch.url, "primary", "channel")];
+  });
+  rows.push([B("𝖵𝖾𝗋𝗂𝖿𝗒", "verify", "success", "verify")]);
+  return show(chatId, msgId,
+    "𝗛𝗢𝗠𝗘 𝗢𝗙 𝗦𝗢𝗖𝗜𝗔𝗟𝗦 𝟮𝗙𝗔\n\n" +
+    "Hello <b>" + esc(name) + "</b>.\n\n" +
+    "<blockquote>Join all channels first, then press Verify to use this bot.</blockquote>",
+    { inline_keyboard: rows });
+}
+
 const HOME = {
   inline_keyboard: [
     [B("𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾 𝟤𝖥𝖠 𝖢𝗈𝖽𝖾", "generate", "success", "verify")],
-    [B("𝖧𝗈𝗐 𝖳𝗈 𝖴𝗌𝖾", "how", "primary", "help"),
-     B("𝖲𝗎𝗉𝗉𝗈𝗋𝗍", "support", "danger", "stronger")],
-    [BU("𝖢𝗁𝖺𝗇𝗇𝖾𝗅", "https://t.me/anointedhubbots", "primary", "channel")]
+    [B("𝖧𝗈𝗐 𝖳𝗈 𝖴𝗌𝖾", "how", "primary", "help")]
   ]
 };
 
@@ -123,10 +153,11 @@ async function sendCode(chatId, msgId, secret) {
     await show(chatId, msgId,
       "𝗬𝗼𝘂𝗿 𝟮𝗙𝗔 𝗖𝗼𝗱𝗲\n\n" +
       "<blockquote>Tap code to copy:</blockquote>\n" +
-      "<pre>" + r.code + "</pre>\n" +
+      "<code>" + r.code + "</code>\n\n" +
       "<blockquote>Code go change in " + r.remain + " seconds.</blockquote>",
       { inline_keyboard: [
-        [B("𝖭𝖾𝗐 𝖢𝗈𝖽𝖾", "refresh", "success", "another")],
+        [BCOPY("𝖢𝗈𝗉𝗒 𝖢𝗈𝖽𝖾: " + r.code, r.code, "success", "verify")],
+        [B("𝖭𝖾𝗐 𝖢𝗈𝖽𝖾", "refresh", "primary", "another")],
         [B("𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾 𝖠𝗇𝗈𝗍𝗁𝖾𝗋", "generate", "primary", "verify"),
          B("𝖧𝗈𝗆𝖾", "home", "danger", "home")]
       ]});
@@ -147,6 +178,7 @@ export default async function handler(req, res) {
     if (u.message) {
       const m = u.message;
       const chatId = m.chat.id;
+      const userId = m.from.id;
       const name = (m.from && m.from.first_name) || "friend";
       const raw = (m.text || "").trim();
       const premium = (m.entities || []).filter(function (e) { return e.type === "custom_emoji"; });
@@ -154,14 +186,14 @@ export default async function handler(req, res) {
       if (premium.length) {
         await tg("sendMessage", { chat_id: chatId,
           text: "Premium Icon ID:\n" + premium.map(function (e) { return e.custom_emoji_id; }).join("\n") });
-      } else if (raw.startsWith("/start")) {
-        userState.set(chatId, "");
-        await show(chatId, null, homeText(name), HOME);
       } else if (userState.get(chatId) === "secret") {
         userState.set(chatId, "");
         await tg("deleteMessage", { chat_id: chatId, message_id: m.message_id });
         await sendCode(chatId, null, extractSecret(raw));
+      } else if (!(await isJoined(userId))) {
+        await forceJoin(chatId, null, name);
       } else {
+        userState.set(chatId, "");
         await show(chatId, null, homeText(name), HOME);
       }
     }
@@ -170,11 +202,25 @@ export default async function handler(req, res) {
       const q = u.callback_query;
       const chatId = q.message.chat.id;
       const msgId = q.message.message_id;
+      const userId = q.from.id;
       const name = (q.from && q.from.first_name) || "friend";
       const data = q.data;
       await tg("answerCallbackQuery", { callback_query_id: q.id });
 
-      if (data === "home") {
+      if (data === "verify") {
+        if (await isJoined(userId)) {
+          await show(chatId, msgId, homeText(name), HOME);
+        } else {
+          await tg("answerCallbackQuery", {
+            callback_query_id: q.id,
+            text: "Join all channels first.",
+            show_alert: true
+          });
+          await forceJoin(chatId, msgId, name);
+        }
+      } else if (!(await isJoined(userId))) {
+        await forceJoin(chatId, msgId, name);
+      } else if (data === "home") {
         userState.set(chatId, "");
         await show(chatId, msgId, homeText(name), HOME);
       } else if (data === "generate") {
@@ -196,16 +242,9 @@ export default async function handler(req, res) {
       } else if (data === "how") {
         await show(chatId, msgId,
           "𝗛𝗼𝘄 𝗧𝗼 𝗨𝘀𝗲\n\n" +
-          "<blockquote>1. Press Generate 2FA Code\n2. Paste your secret key\n3. Copy the 6-digit code\n4. Use am before e expire\n\nNo share your secret key with anybody.</blockquote>",
+          "<blockquote>1. Press Generate 2FA Code\n2. Paste your secret key\n3. Press Copy Code button\n4. Use am before e expire\n\nNo share your secret key with anybody.</blockquote>",
           { inline_keyboard: [
             [B("𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾 𝟤𝖥𝖠 𝖢𝗈𝖽𝖾", "generate", "success", "verify")],
-            [B("𝖧𝗈𝗆𝖾", "home", "danger", "home")]
-          ]});
-      } else if (data === "support") {
-        await show(chatId, msgId,
-          "<blockquote>Contact support: @anointedhubbot</blockquote>",
-          { inline_keyboard: [
-            [BU("𝖮𝗉𝖾𝗇 𝖲𝗎𝗉𝗉𝗈𝗋𝗍", "https://t.me/anointedhubbot", "success", "stronger")],
             [B("𝖧𝗈𝗆𝖾", "home", "danger", "home")]
           ]});
       }

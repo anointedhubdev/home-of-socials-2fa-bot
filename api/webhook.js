@@ -5,9 +5,9 @@ const API = "https://api.telegram.org/bot" + TOKEN;
 export const maxDuration = 60;
 
 const CHANNELS = [
-  { name: "𝖩𝗈𝗂𝗇 𝖢𝗁𝖺𝗇𝗇𝖾𝗅 𝟣", username: "@Homeofsocialexclusivetools", url: "https://t.me/Homeofsocialexclusivetools" },
-  { name: "𝖩𝗈𝗂𝗇 𝖢𝗁𝖺𝗇𝗇𝖾𝗅 𝟤", username: "@homeofsocialbackup", url: "https://t.me/homeofsocialbackup" },
-  { name: "𝖩𝗈𝗂𝗇 𝖢𝗁𝖺𝗇𝗇𝖾𝗅 𝟥", username: "@anointedhubbots", url: "https://t.me/anointedhubbots" }
+  { name: "𝖩𝗈𝗂𝗇 𝟣", username: "@Homeofsocialexclusivetools", url: "https://t.me/Homeofsocialexclusivetools" },
+  { name: "𝖩𝗈𝗂𝗇 𝟤", username: "@homeofsocialbackup", url: "https://t.me/homeofsocialbackup" },
+  { name: "𝖩𝗈𝗂𝗇 𝟥", username: "@anointedhubbots", url: "https://t.me/anointedhubbots" }
 ];
 
 const ICONS = {
@@ -75,29 +75,30 @@ async function isJoined(userId) {
 }
 
 async function forceJoin(chatId, msgId, name) {
-  const rows = CHANNELS.map(function (ch) {
-    return [BU(ch.name, ch.url, "primary", "channel")];
-  });
-  rows.push([B("𝖵𝖾𝗋𝗂𝖿𝗒", "verify", "success", "verify")]);
   return show(chatId, msgId,
     "𝗛𝗢𝗠𝗘 𝗢𝗙 𝗦𝗢𝗖𝗜𝗔𝗟𝗦 𝟮𝗙𝗔\n\n" +
-    "Hello <b>" + esc(name) + "</b>.\n\n" +
-    "<blockquote>Join all channels first, then press Verify to use this bot.</blockquote>",
-    { inline_keyboard: rows });
+    "Hello <b>" + esc(name) + "</b>, welcome here.\n\n" +
+    "<blockquote>Join all the channels below first, then press Verify to start using this bot.</blockquote>",
+    { inline_keyboard: [
+      [BU(CHANNELS[0].name, CHANNELS[0].url, "primary", "channel"),
+       BU(CHANNELS[1].name, CHANNELS[1].url, "primary", "channel")],
+      [BU(CHANNELS[2].name, CHANNELS[2].url, "primary", "channel"),
+       B("𝖵𝖾𝗋𝗂𝖿𝗒", "verify", "success", "verify")]
+    ]});
 }
 
 const HOME = {
   inline_keyboard: [
-    [B("𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾 𝟤𝖥𝖠 𝖢𝗈𝖽𝖾", "generate", "success", "verify")],
-    [B("𝖧𝗈𝗐 𝖳𝗈 𝖴𝗌𝖾", "how", "primary", "help")]
+    [B("𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾", "generate", "success", "verify"),
+     B("𝖧𝗈𝗐 𝖳𝗈 𝖴𝗌𝖾", "how", "primary", "help")]
   ]
 };
 
 function homeText(name) {
   return "𝗛𝗢𝗠𝗘 𝗢𝗙 𝗦𝗢𝗖𝗜𝗔𝗟𝗦 𝟮𝗙𝗔\n\n" +
-    "Hello <b>" + esc(name) + "</b>, welcome.\n\n" +
-    "<blockquote>Generate your 2FA code fast.\n\nPaste your secret key, get your 6-digit code to copy.</blockquote>\n\n" +
-    "Choose wetin you wan do:";
+    "Hello <b>" + esc(name) + "</b>, welcome here.\n\n" +
+    "<blockquote>Generate your 2FA code fast and safe. Paste your secret key, get your 6-digit code to copy.</blockquote>\n\n" +
+    "Choose wetin you wan do now:";
 }
 
 function base32Decode(secret) {
@@ -151,22 +152,21 @@ async function sendCode(chatId, msgId, secret) {
     const r = makeCode(secret);
     userSecret.set(chatId, secret);
     await show(chatId, msgId,
-      "𝗬𝗼𝘂𝗿 𝟮𝗙𝗔 𝗖𝗼𝗱𝗲\n\n" +
-      "<blockquote>Tap code to copy:</blockquote>\n" +
-      "<code>" + r.code + "</code>\n\n" +
-      "<blockquote>Code go change in " + r.remain + " seconds.</blockquote>",
+      "𝗬𝗼𝘂𝗿 𝟮𝗙𝗔 𝗖𝗼𝗱𝗲 𝗜𝘀 𝗥𝗲𝗮𝗱𝘆\n\n" +
+      "<blockquote>Tap the code below to copy it, or press Copy Code button. Code go change in " + r.remain + " seconds.</blockquote>\n\n" +
+      "<code>" + r.code + "</code>",
       { inline_keyboard: [
-        [BCOPY("𝖢𝗈𝗉𝗒 𝖢𝗈𝖽𝖾: " + r.code, r.code, "success", "verify")],
-        [B("𝖭𝖾𝗐 𝖢𝗈𝖽𝖾", "refresh", "primary", "another")],
-        [B("𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾 𝖠𝗇𝗈𝗍𝗁𝖾𝗋", "generate", "primary", "verify"),
+        [BCOPY("𝖢𝗈𝗉𝗒 𝖢𝗈𝖽𝖾", r.code, "success", "verify"),
+         B("𝖭𝖾𝗐 𝖢𝗈𝖽𝖾", "refresh", "primary", "another")],
+        [B("𝖠𝗇𝗈𝗍𝗁𝖾𝗋", "generate", "primary", "verify"),
          B("𝖧𝗈𝗆𝖾", "home", "danger", "home")]
       ]});
   } catch (e) {
     await show(chatId, msgId,
-      "<blockquote>Secret key no correct. Check am well, send am again.</blockquote>",
+      "<blockquote>Secret key no correct. Check am well well, then send am again make bot generate code.</blockquote>",
       { inline_keyboard: [
-        [B("𝖳𝗋𝗒 𝖠𝗀𝖺𝗂𝗇", "generate", "success", "another")],
-        [B("𝖧𝗈𝗆𝖾", "home", "danger", "home")]
+        [B("𝖳𝗋𝗒 𝖠𝗀𝖺𝗂𝗇", "generate", "success", "another"),
+         B("𝖧𝗈𝗆𝖾", "home", "danger", "home")]
       ]});
   }
 }
@@ -226,9 +226,12 @@ export default async function handler(req, res) {
       } else if (data === "generate") {
         userState.set(chatId, "secret");
         await show(chatId, msgId,
-          "𝗚𝗲𝗻𝗲𝗿𝗮𝘁𝗲 𝟮𝗙𝗔 𝗖𝗼𝗱𝗲\n\n" +
-          "<blockquote>Send your secret key now.\n\nExample:\nJBSWY3DPEHPK3PXP\n\nBot go delete your secret message after.</blockquote>",
-          { inline_keyboard: [[B("𝖢𝖺𝗇𝖼𝖾𝗅", "home", "danger", "home")]] });
+          "𝗚𝗲𝗻𝗲𝗿𝗮𝘁𝗲 𝗬𝗼𝘂𝗿 𝟮𝗙𝗔 𝗖𝗼𝗱𝗲\n\n" +
+          "<blockquote>Send your secret key now. Example: JBSWY3DPEHPK3PXP. Bot go delete your secret message after.</blockquote>",
+          { inline_keyboard: [
+            [B("𝖢𝖺𝗇𝖼𝖾𝗅", "home", "danger", "home"),
+             B("𝖧𝗈𝗐 𝖳𝗈 𝖴𝗌𝖾", "how", "primary", "help")]
+          ]});
       } else if (data === "refresh") {
         const secret = userSecret.get(chatId);
         if (secret) {
@@ -236,16 +239,19 @@ export default async function handler(req, res) {
         } else {
           userState.set(chatId, "secret");
           await show(chatId, msgId,
-            "<blockquote>Send your secret key again.</blockquote>",
-            { inline_keyboard: [[B("𝖢𝖺𝗇𝖼𝖾𝗅", "home", "danger", "home")]] });
+            "<blockquote>Send your secret key again make bot generate new code for you sharp sharp.</blockquote>",
+            { inline_keyboard: [
+              [B("𝖢𝖺𝗇𝖼𝖾𝗅", "home", "danger", "home"),
+               B("𝖧𝗈𝗐 𝖳𝗈 𝖴𝗌𝖾", "how", "primary", "help")]
+            ]});
         }
       } else if (data === "how") {
         await show(chatId, msgId,
-          "𝗛𝗼𝘄 𝗧𝗼 𝗨𝘀𝗲\n\n" +
-          "<blockquote>1. Press Generate 2FA Code\n2. Paste your secret key\n3. Press Copy Code button\n4. Use am before e expire\n\nNo share your secret key with anybody.</blockquote>",
+          "𝗛𝗼𝘄 𝗧𝗼 𝗨𝘀𝗲 𝗧𝗵𝗶𝘀 𝗕𝗼𝘁\n\n" +
+          "<blockquote>1. Press Generate button. 2. Paste your secret key. 3. Press Copy Code. 4. Use am before e expire. No share secret key.</blockquote>",
           { inline_keyboard: [
-            [B("𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾 𝟤𝖥𝖠 𝖢𝗈𝖽𝖾", "generate", "success", "verify")],
-            [B("𝖧𝗈𝗆𝖾", "home", "danger", "home")]
+            [B("𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾", "generate", "success", "verify"),
+             B("𝖧𝗈𝗆𝖾", "home", "danger", "home")]
           ]});
       }
     }
